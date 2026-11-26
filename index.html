@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>stupid simple cia decryptor :)</title>
+<style>
+  body { background: #111; color: #ddd; font: 16px/1.5 monospace; max-width: 40em; margin: 2em auto; padding: 0 1em; }
+  a { color: #7cf; }
+  #drop { border: 2px dashed #555; padding: 2em; }
+  #drop.over { border-color: #7cf; }
+  progress { width: 100%; }
+  li { margin: .5em 0; }
+</style>
+<h1>stupid simple cia decryptor :)</h1>
+<div id="drop"><input id="pick" type="file" multiple accept=".cia,.3ds,.cci"></div>
+<ul id="out"></ul>
+<script src="seeddb.js"></script>
+<script src="sscd.js"></script>
+<script>
+const seedDb = parseSeedDb(Uint8Array.from(atob(SEEDDB_B64), c => c.charCodeAt(0)));
+const out = document.getElementById('out'), drop = document.getElementById('drop');
+let queue = Promise.resolve();
+
+function add(files) {
+  for (const f of files) {
+    const li = document.createElement('li'), bar = document.createElement('progress');
+    bar.max = 1; bar.value = 0;
+    li.append(f.name + ' ', bar); out.append(li);
+    queue = queue.then(async () => {
+      try {
+        const r = await decryptFile(f, seedDb, p => bar.value = p);
+        bar.remove();
+        if (r.already) return li.append('already decrypted');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(r.blob); a.download = r.name; a.textContent = r.name;
+        li.append(a);
+      } catch (e) { bar.remove(); li.append('error: ' + e.message); console.error(e); }
+    });
+  }
+}
+document.getElementById('pick').onchange = e => { add(e.target.files); e.target.value = ''; };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); add(e.dataTransfer.files); };
+</script>
